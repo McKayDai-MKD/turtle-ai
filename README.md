@@ -23,20 +23,19 @@ turtleai name #1 大壮
 
 ## 国内网络（无 VPN）
 
-本仓库已针对大陆无 VPN 网络适配，分两块：
+本仓库已针对大陆无 VPN 网络适配，`turtleai bootstrap` 会全自动搞定全部模型，
+全程不依赖 github / huggingface.co 直连：
 
-- **CLIP 权重**：自动走国内镜像 `hf-mirror.com`。`turtleai bootstrap` 已默认设置
-  `HF_ENDPOINT=https://hf-mirror.com`，需要的话可自行覆盖：
-  ```bash
-  export HF_ENDPOINT=https://hf-mirror.com   # 或别的镜像
-  ```
-  首次下载后会缓存到本地，之后离线可用。
+- **CLIP 图像编码器**（open_clip）：经国内镜像 `hf-mirror.com` 下载。
+  `turtleai bootstrap` 会自动设置 `HF_ENDPOINT=https://hf-mirror.com`
+  （如需可自行覆盖该环境变量）。首次下载后缓存到本地，之后离线可用。
 
-- **YOLO-World 权重**（`yolov8s-worldv2.pt`）：不在 HF 镜像上，需手动下载一次。
-  github 在国内浏览器一般可访问（慢但能下；或用你常用的 github 加速），直链：
-  ```
-  https://github.com/ultralytics/assets/releases/download/v0.0.0/yolov8s-worldv2.pt
-  ```
-  下载后放到 `codes/turtle-ai/models/`。之后 `turtleai bootstrap` 与识别全部离线/本地，
-  不会再卡在 github 上。
+- **YOLO-World 权重**（`yolov8s-worldv2.pt`）：自动从 hf-mirror.com 的
+  `Bingsu/yolo-world-mirror` 镜像下载到 `models/`，无需访问 github。
+
+- **YOLO-World 文字编码器**：用 `clip-anytorch`（PyPI，国内可达）。
+  `turtleai bootstrap` 会自动安装并修补一个 Python 3.12 的 packaging 兼容问题，
+  其权重从 `openaipublic.azureedge.net`（国内可达）自动下载。
+
+**结论**：联网跑一次 `turtleai bootstrap` 即可把所有模型下载/缓存到位，之后全部离线。
 

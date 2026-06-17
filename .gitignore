@@ -6,3 +6,4 @@ models/
 data/
 *.egg-info/
 .pytest_cache/
+weights/
