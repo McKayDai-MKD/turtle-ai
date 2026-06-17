@@ -1,0 +1,44 @@
+# tests/test_pool.py
+import numpy as np
+from turtle_ai.pool import Pool
+
+
+def _v(x):
+    v = np.array(x, dtype=np.float32)
+    return v / np.linalg.norm(v)
+
+
+def test_append_and_named_vectors(tmp_path):
+    with Pool(tmp_path / "t.sqlite") as p:
+        p.append(_v([1, 0]), ts="t1", source="a.jpg", box=(0, 0, 10, 10), individual_name="大壮")
+        p.append(_v([0.9, 0.1]), ts="t2", source="a.jpg", individual_name="大壮")
+        named = p.named_vectors()
+        assert set(named) == {"大壮"}
+        assert named["大壮"].shape == (2, 2)
+
+
+def test_unnamed_excludes_named(tmp_path):
+    with Pool(tmp_path / "t.sqlite") as p:
+        p.append(_v([1, 0]), ts="t1", individual_name="大壮")
+        p.append(_v([0, 1]), ts="t2")                 # unnamed
+        mat, meta = p.unnamed()
+        assert mat.shape == (1, 2)
+        assert meta[0]["ts"] == "t2"
+
+
+def test_set_labels_and_assign_name_backfills(tmp_path):
+    with Pool(tmp_path / "t.sqlite") as p:
+        for i in range(4):
+            p.append(_v([1, 0]), ts=f"t{i}")
+        mat, meta = p.unnamed()
+        p.set_cluster_labels({meta[i]["id"]: 0 for i in range(4)})
+        n = p.assign_name(0, "大壮")
+        assert n == 4
+        assert p.named_vectors()["大壮"].shape == (4, 2)
+
+
+def test_forget_removes_named(tmp_path):
+    with Pool(tmp_path / "t.sqlite") as p:
+        p.append(_v([1, 0]), ts="t1", individual_name="大壮")
+        assert p.forget("大壮") == 1
+        assert p.named_vectors() == {}
