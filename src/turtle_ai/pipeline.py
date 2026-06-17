@@ -35,3 +35,46 @@ def _src(image) -> str | None:
         return str(image)
     except Exception:
         return None
+
+
+def discover(pool, out_dir, min_obs=MIN_DISCOVER_OBS,
+             min_cluster_size=MIN_CLUSTER_SIZE):
+    """Cluster unnamed observations into individuals; save a contact sheet.
+    Returns ClusterResult or None if too few observations. No models needed —
+    operates on already-embedded observations already in the pool."""
+    from .cluster import cluster
+    from .annotate import contact_sheet
+    from collections import defaultdict
+    import numpy as np
+    from PIL import Image
+    import cv2
+
+    mat, meta = pool.unnamed()
+    if len(mat) < min_obs:
+        return None
+    res = cluster(mat, [m["ts"] for m in meta], min_cluster_size)
+    pool.set_cluster_labels({meta[i]["id"]: int(res.labels[i]) for i in range(len(meta))})
+
+    groups = defaultdict(list)
+    for i, lab in enumerate(res.labels):
+        if lab >= 0:
+            groups[int(lab)].append(i)
+    sheets = {}
+    for lab, idxs in groups.items():
+        sub = mat[idxs]
+        centroid = sub.mean(axis=0)
+        centroid = centroid / (np.linalg.norm(centroid) + 1e-12)
+        medoid = idxs[int(np.argmax(sub @ centroid))]
+        m = meta[medoid]
+        imgs = []
+        if m["source"] and m["box"]:
+            im = cv2.imread(m["source"])
+            if im is not None:
+                x1, y1, x2, y2 = m["box"]
+                imgs.append(Image.fromarray(im[y1:y2, x1:x2][:, :, ::-1]))
+        if not imgs:
+            imgs.append(Image.new("RGB", (80, 80), (120, 120, 120)))
+        sheets[lab] = imgs
+    from pathlib import Path
+    contact_sheet(sheets, Path(out_dir) / "discover.png")
+    return res
