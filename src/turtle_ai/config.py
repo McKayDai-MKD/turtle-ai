@@ -15,6 +15,13 @@ DETECTOR_MODEL = "yolov8s-worldv2.pt"
 DETECTOR_CLASSES = ["turtle"]
 DETECT_CONF = 0.30
 
+
+def detector_weights() -> str:
+    """Prefer a locally-fetched weight in models/ (China-friendly); else the bare
+    name (ultralytics will try github)."""
+    local = CACHE_DIR / DETECTOR_MODEL
+    return str(local) if local.exists() else DETECTOR_MODEL
+
 # Embedder (CLIP)
 EMBED_MODEL = "ViT-B-32"
 EMBED_PRETRAINED = "openai"

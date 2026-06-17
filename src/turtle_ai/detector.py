@@ -22,8 +22,11 @@ def _load_image(image) -> np.ndarray:
 
 
 class TurtleDetector:
-    def __init__(self, weights=DETECTOR_MODEL, classes=DETECTOR_CLASSES, conf=DETECT_CONF):
+    def __init__(self, weights=None, classes=DETECTOR_CLASSES, conf=DETECT_CONF):
         from ultralytics import YOLOWorld
+        from .config import detector_weights
+        if weights is None:
+            weights = detector_weights()
         self.model = YOLOWorld(weights)
         self.model.set_classes(list(classes))
         self.conf = conf

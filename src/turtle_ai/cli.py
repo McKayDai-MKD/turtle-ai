@@ -28,10 +28,12 @@ def cli():
 
 @cli.command()
 def bootstrap():
-    """下载/缓存模型权重。"""
+    """下载/缓存模型权重（国内默认走 hf-mirror）。"""
     from .bootstrap import ensure_models
-    ensure_models()
-    click.echo("models ready")
+    st = ensure_models()
+    click.echo(st.message)
+    if not (st.clip_ok and st.yolo_ok):
+        raise click.ClickException("部分模型未就绪，详见上方提示")
 
 
 @cli.command()
