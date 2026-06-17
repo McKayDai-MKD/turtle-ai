@@ -2,7 +2,7 @@
 """turtleai CLI."""
 import click
 
-from .config import DB_PATH, MATCH_THRESHOLD, MIN_DISCOVER_OBS, MIN_CLUSTER_SIZE, VIDEO_EVERY
+from .config import DB_PATH, MIN_DISCOVER_OBS, VIDEO_EVERY
 
 
 # --- factories (overridable in tests) ---
