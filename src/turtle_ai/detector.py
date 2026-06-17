@@ -1,6 +1,6 @@
 # src/turtle_ai/detector.py
 """YOLO-World zero-shot turtle detector."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 import numpy as np
 
