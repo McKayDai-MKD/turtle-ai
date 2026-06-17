@@ -53,6 +53,8 @@ def register(name, images, replace):
             if not ds:
                 click.echo(f"warn: {img} 未检测到龟，跳过", err=True)
                 continue
+            if len(ds) > 1:
+                click.echo(f"warn: {img} 检测到 {len(ds)} 只龟，取置信度最高的一只（一次只注册一只）", err=True)
             d = max(ds, key=lambda x: x.conf)
             vecs.append(emb.embed(d))
         if not vecs:
@@ -89,6 +91,8 @@ def recognize(source, out, every):
             click.echo("(视频处理完成)")
         else:
             recs = run_recognize(source, det, emb, pool)
+            if not recs:
+                click.echo("未检测到龟")
             for r in recs:
                 click.echo(_fmt(r))
             if out:
