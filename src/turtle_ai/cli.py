@@ -125,6 +125,48 @@ def forget(name):
     click.echo(f"已删除 {name} ({n} 观测)")
 
 
+@cli.command(name="discover")
+@click.argument("folder", required=False, type=click.Path(exists=True))
+@click.option("--min-obs", default=MIN_DISCOVER_OBS, show_default=True)
+def discover_cmd(folder, min_obs):
+    """对未命名观测聚类，发现个体（可先喂一个图片文件夹入库）。"""
+    from .pipeline import discover
+    pool = _open_pool()
+    with pool:
+        if folder:
+            det, emb = _make_detector(), _make_embedder()
+            from pathlib import Path
+            imgs = sorted(p for p in Path(folder).iterdir()
+                          if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"))
+            for img in imgs:
+                for d in det.detect(str(img)):
+                    pool.append(emb.embed(d), ts=None, source=str(img), box=d.box)
+        mat, _ = pool.unnamed()
+        if len(mat) < min_obs:
+            click.echo(f"观测太少({len(mat)})，需 ≥{min_obs}，多跑一会/多喂图再来")
+            return
+        from .config import DATA_DIR
+        res = discover(pool, out_dir=DATA_DIR / "discover", min_obs=min_obs)
+        click.echo(f"发现 {res.n_clusters} 只龟" + ("（另有噪声）" if -1 in res.labels else ""))
+        for lab, c in pool.list_clusters():
+            click.echo(f"  #{lab} ({c} 观测)")
+        click.echo("用 `turtleai name #<号> <名字>` 命名")
+
+
+@cli.command(name="name")
+@click.argument("cluster")
+@click.argument("name")
+def name_cmd(cluster, name):
+    """把某个簇命名为某只龟（回填历史观测）。"""
+    label = int(str(cluster).lstrip("#"))
+    pool = _open_pool()
+    with pool:
+        n = pool.assign_name(label, name)
+    if n == 0:
+        raise click.ClickException(f"簇 #{label} 不存在；用 `turtleai list` 查看当前簇号")
+    click.echo(f"已把 #{label} 命名为 {name}（{n} 观测回填）")
+
+
 def _fmt(r):
     nm = r.name if r.name else "unknown"
     return f"{nm} {r.score:.2f}"
