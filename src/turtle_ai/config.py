@@ -1,0 +1,31 @@
+# src/turtle_ai/config.py
+"""Central configuration. No IO, no imports of heavy libs."""
+from pathlib import Path
+
+PKG_DIR = Path(__file__).resolve().parent          # .../src/turtle_ai
+SRC_DIR = PKG_DIR.parent                            # .../src
+ROOT = SRC_DIR.parent                               # .../codes/turtle-ai
+CACHE_DIR = ROOT / "models"
+DATA_DIR = ROOT / "data"
+SAMPLES_DIR = ROOT / "samples"
+DB_PATH = DATA_DIR / "observations.sqlite"
+
+# Detector (YOLO-World, zero-shot)
+DETECTOR_MODEL = "yolov8s-worldv2.pt"
+DETECTOR_CLASSES = ["turtle"]
+DETECT_CONF = 0.30
+
+# Embedder (CLIP)
+EMBED_MODEL = "ViT-B-32"
+EMBED_PRETRAINED = "openai"
+VEC_DIM = 512
+
+# Matching
+MATCH_THRESHOLD = 0.80
+
+# Clustering
+MIN_CLUSTER_SIZE = 3
+MIN_DISCOVER_OBS = 10
+
+# Video
+VIDEO_EVERY = 15
