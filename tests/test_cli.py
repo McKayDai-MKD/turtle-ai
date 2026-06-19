@@ -2,6 +2,14 @@
 from click.testing import CliRunner
 from turtle_ai.cli import cli
 
+import numpy as np
+from turtle_ai.pool import Pool
+
+
+def _v(x):
+    v = np.array(x, dtype=np.float32)
+    return v / (np.linalg.norm(v) + 1e-12)
+
 
 def test_register_and_list_with_fakes(tmp_path, monkeypatch):
     import turtle_ai.cli as cli_mod
@@ -66,3 +74,40 @@ def test_discover_and_name_with_fakes(tmp_path, monkeypatch):
 
     r = runner.invoke(cli, ["list"])
     assert "大壮" in r.output
+
+
+def test_cli_report_offline_uses_stub(tmp_path, monkeypatch):
+    import turtle_ai.cli as cli_mod
+    db = tmp_path / "t.sqlite"
+    monkeypatch.setattr(cli_mod, "_open_pool", lambda: Pool(db))
+    monkeypatch.delenv("KIMI_AUTH_TOKEN", raising=False)
+    with Pool(db) as p:
+        p.append(_v([1, 0]), ts="2026-06-19T10:00:00", individual_name="大壮")
+    res = CliRunner().invoke(cli, ["report", "--no-llm"])
+    assert res.exit_code == 0, res.output
+    assert "离线统计模式" in res.output
+    assert "大壮" in res.output
+
+
+def test_cli_report_empty_pool(tmp_path, monkeypatch):
+    import turtle_ai.cli as cli_mod
+    db = tmp_path / "t.sqlite"
+    monkeypatch.setattr(cli_mod, "_open_pool", lambda: Pool(db))
+    monkeypatch.delenv("KIMI_AUTH_TOKEN", raising=False)
+    res = CliRunner().invoke(cli, ["report", "--no-llm"])
+    assert res.exit_code == 0, res.output
+    assert "无观测" in res.output
+
+
+def test_cli_report_filter_turtle(tmp_path, monkeypatch):
+    import turtle_ai.cli as cli_mod
+    db = tmp_path / "t.sqlite"
+    monkeypatch.setattr(cli_mod, "_open_pool", lambda: Pool(db))
+    monkeypatch.delenv("KIMI_AUTH_TOKEN", raising=False)
+    with Pool(db) as p:
+        p.append(_v([1, 0]), ts="2026-06-19T10:00:00", individual_name="大壮")
+        p.append(_v([0, 1]), ts="2026-06-19T10:00:00", individual_name="小青")
+    res = CliRunner().invoke(cli, ["report", "--turtle", "大壮", "--no-llm"])
+    assert res.exit_code == 0, res.output
+    assert "大壮" in res.output
+    assert "小青" not in res.output

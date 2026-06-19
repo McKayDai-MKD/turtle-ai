@@ -173,6 +173,35 @@ def name_cmd(cluster, name):
     click.echo(f"已把 #{label} 命名为 {name}（{n} 观测回填）")
 
 
+@cli.command()
+@click.option("--turtle", default=None, help="仅报告某只龟")
+@click.option("--since", default=None, help="时间窗起（ISO 日期/时间，如 2026-06-18）")
+@click.option("--out", type=click.Path(), default=None, help="同时存为 markdown 文件")
+@click.option("--no-llm", is_flag=True, help="强制走离线 stub，不调 Kimi")
+def report(turtle, since, out, no_llm):
+    """生成龟状态报告（结构化统计 → Kimi 人话；无 key 走离线 stub）。"""
+    from .analyst import summarize, build_report, render_markdown
+    from .llm import make_client
+    pool = _open_pool()
+    with pool:
+        stats = summarize(pool, since=since)
+        if turtle:
+            stats["turtles"] = [t for t in stats["turtles"] if t["name"] == turtle]
+        if not stats["turtles"] and not stats["unnamed_clusters"]:
+            click.echo("(无观测，先 register/discover 再 report)")
+            return
+        client = make_client(no_llm=no_llm)
+        rep = build_report(stats, client)
+        md = render_markdown(rep)
+        if getattr(client, "is_stub", False):
+            md = "（离线统计模式，未经 LLM 润色）\n\n" + md
+    click.echo(md)
+    if out:
+        from pathlib import Path
+        Path(out).write_text(md, encoding="utf-8")
+        click.echo(f"报告已保存: {out}")
+
+
 def _fmt(r):
     nm = r.name if r.name else "unknown"
     return f"{nm} {r.score:.2f}"
