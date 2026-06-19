@@ -42,3 +42,15 @@ def test_forget_removes_named(tmp_path):
         p.append(_v([1, 0]), ts="t1", individual_name="大壮")
         assert p.forget("大壮") == 1
         assert p.named_vectors() == {}
+
+
+def test_observation_timeline_named_with_ts(tmp_path):
+    with Pool(tmp_path / "t.sqlite") as p:
+        p.append(_v([1, 0]), ts="2026-06-19T10:00:00", individual_name="大壮")
+        p.append(_v([1, 0]), ts="2026-06-19T11:00:00", individual_name="大壮")
+        p.append(_v([0, 1]), ts="2026-06-19T09:00:00")          # 未命名 → 排除
+        p.append(_v([1, 0]), source="r.jpg", individual_name="小青")  # ts=None → 排除
+        tl = p.observation_timeline()
+    names = sorted(t["name"] for t in tl)
+    assert names == ["大壮", "大壮"]
+    assert all(t["ts"] for t in tl)

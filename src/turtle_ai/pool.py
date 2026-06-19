@@ -105,6 +105,15 @@ class Pool:
         ).fetchall()
         return [(r[0], r[1]) for r in rows]
 
+    def observation_timeline(self):
+        """所有「已命名 + 有 ts」的观测，按入库顺序。供分析师统计；不改表。"""
+        rows = self.conn.execute(
+            "SELECT individual_name, ts FROM observations "
+            "WHERE individual_name IS NOT NULL AND ts IS NOT NULL "
+            "ORDER BY id"
+        ).fetchall()
+        return [{"name": r[0], "ts": r[1]} for r in rows]
+
     def forget(self, name: str) -> int:
         cur = self.conn.execute("DELETE FROM observations WHERE individual_name=?", (name,))
         self.conn.commit()
