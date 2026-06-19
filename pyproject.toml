@@ -21,6 +21,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+reid = ["wildlife-datasets>=1.0.8"]   # 个体识别微调 POC 脚本 scripts/reid_poc.py 用
 
 [project.scripts]
 turtleai = "turtle_ai.cli:cli"
