@@ -36,3 +36,9 @@ MIN_DISCOVER_OBS = 10
 
 # Video
 VIDEO_EVERY = 15
+
+# Analyst / Kimi (分析师)
+KIMI_BASE_URL = "https://coding.dashscope.aliyuncs.com/apps/anthropic"
+KIMI_MODEL = "kimi-k2.5"
+KIMI_MAX_TOKENS = 1024
+ANALYST_STALE_HOURS = 24   # 最后出现距今超过此值 → warning
