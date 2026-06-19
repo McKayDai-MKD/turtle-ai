@@ -85,3 +85,21 @@ def test_llmclient_raises_when_unparseable():
     cli = LLMClient(base_url="https://x.test", token="tok", model="m", transport=httpx.MockTransport(handler))
     with pytest.raises(AnalystError):
         cli.report(_STATS)
+
+
+import os
+import pytest
+
+
+@pytest.mark.slow
+def test_llmclient_real_kimi_smoke():
+    token = os.environ.get("KIMI_AUTH_TOKEN")
+    if not token:
+        pytest.skip("KIMI_AUTH_TOKEN 未设置；跳过真 API 冒烟")
+    cli = LLMClient(token=token)
+    try:
+        rep = cli.report(_STATS)
+    finally:
+        cli.close()
+    assert rep.alert_level in LEVELS
+    assert isinstance(rep.summary, str) and rep.summary.strip()

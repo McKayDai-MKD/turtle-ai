@@ -21,6 +21,21 @@ turtleai discover samples/mixed
 turtleai name #1 大壮
 ```
 
+## 分析师报告（可选，需 Kimi）
+
+`report` 把观测日志汇总成中文状态报告。无 Kimi token 自动走离线 stub：
+
+```bash
+# 配置 token（二选一）
+export KIMI_AUTH_TOKEN=<token>            # 或填到 secrets/kimi.env（见 secrets/kimi.env.example）
+turtleai report                           # 全部龟
+turtleai report --turtle 大壮 --since 2026-06-18 --out report.md
+turtleai report --no-llm                  # 强制离线 stub（不计费）
+```
+
+> token 即 `claude/aliyun-bailian-coding-plan-kimi.json` 里的 `ANTHROPIC_AUTH_TOKEN`；
+> 经阿里云百炼 Anthropic 兼容端点调 kimi-k2.5。无 token 时 `report` 走确定性 stub，核心管线离线不变。
+
 ## 国内网络（无 VPN）
 
 本仓库已针对大陆无 VPN 网络适配，`turtleai bootstrap` 会全自动搞定全部模型，
