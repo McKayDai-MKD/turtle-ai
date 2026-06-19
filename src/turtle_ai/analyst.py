@@ -44,7 +44,7 @@ def summarize(pool, since=None, now=None):
             try:
                 last_dt = datetime.fromisoformat(last_seen)
                 if now - last_dt > timedelta(hours=ANALYST_STALE_HOURS):
-                    alerts.append("stale_over_24h")
+                    alerts.append("stale")   # 阈值由 ANALYST_STALE_HOURS 决定，名称不写死小时数
             except ValueError:
                 pass
         status = "absent" if "absent_in_window" in alerts else "active"

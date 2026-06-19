@@ -8,7 +8,7 @@ from pathlib import Path
 
 import httpx
 
-from .config import KIMI_BASE_URL, KIMI_MODEL, KIMI_MAX_TOKENS, ROOT
+from .config import KIMI_BASE_URL, KIMI_MODEL, KIMI_MAX_TOKENS, ROOT, ANALYST_STALE_HOURS
 
 LEVELS = ["ok", "info", "warning", "alert"]
 
@@ -68,8 +68,9 @@ class StubClient:
             if "absent_in_window" in t["alerts"]:
                 comments.append(TurtleComment(t["name"], "窗口内未出现，建议查看是否躲藏或浮水"))
                 level = _max_level(level, "alert")
-            elif "stale_over_24h" in t["alerts"]:
-                comments.append(TurtleComment(t["name"], f"最后出现于 {t['last_seen']}，已超 24 小时"))
+            elif "stale" in t["alerts"]:
+                comments.append(TurtleComment(t["name"],
+                    f"最后出现于 {t['last_seen']}，已超 {ANALYST_STALE_HOURS} 小时"))
                 level = _max_level(level, "warning")
             else:
                 comments.append(TurtleComment(t["name"], f"正常，窗口内出现 {t['obs_count']} 次"))

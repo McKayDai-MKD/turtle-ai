@@ -26,7 +26,7 @@ def test_summarize_counts_active_and_flags_absent_stale(tmp_path):
     assert by["大壮"]["status"] == "active"
     assert by["大壮"]["alerts"] == []
     assert "absent_in_window" in by["小青"]["alerts"]
-    assert "stale_over_24h" in by["小青"]["alerts"]
+    assert "stale" in by["小青"]["alerts"]
     assert by["小青"]["status"] == "absent"
 
 
@@ -44,7 +44,7 @@ def test_summarize_flags_stale_without_absent(tmp_path):
         p.append(_v([1, 0]), ts=(NOW - timedelta(days=3)).isoformat(timespec="seconds"), individual_name="大壮")
         stats = summarize(p, since=None, now=NOW)
     assert stats["turtles"][0]["obs_count"] == 1
-    assert "stale_over_24h" in stats["turtles"][0]["alerts"]
+    assert "stale" in stats["turtles"][0]["alerts"]
     assert "absent_in_window" not in stats["turtles"][0]["alerts"]
 
 
