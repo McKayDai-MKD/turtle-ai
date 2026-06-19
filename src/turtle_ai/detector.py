@@ -32,11 +32,17 @@ class TurtleDetector:
         self.conf = conf
 
     def detect(self, image) -> list[Detection]:
-        res = self.model.predict(image, conf=self.conf, verbose=False)[0]
+        img = _load_image(image)
+        if img is None:                       # 读不了（损坏/不存在）→ 空结果，不崩
+            return []
+        results = self.model.predict(image, conf=self.conf, verbose=False)
+        if not results:                       # ultralytics 偶尔返回空列表 → 不再 [0] 越界
+            return []
+        res = results[0]
         out = []
         for b in res.boxes:
             x1, y1, x2, y2 = (int(t) for t in b.xyxy[0].tolist())
             conf = float(b.conf[0])
-            crop = _load_image(image)[y1:y2, x1:x2]
+            crop = img[y1:y2, x1:x2]
             out.append(Detection((x1, y1, x2, y2), crop, conf))
         return out
