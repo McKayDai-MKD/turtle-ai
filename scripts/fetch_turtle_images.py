@@ -21,6 +21,10 @@ QUERIES = {
     "草龟": "chinese-pond-turtle",
     "黄缘闭壳龟": "yellow-margined-box-turtle",
     "地图龟": "map-turtle",
+    "鳄龟": "snapping-turtle",
+    "长颈龟": "long-neck-turtle",
+    "猪鼻龟": "pig-nosed-turtle",
+    "锦龟": "painted-turtle",
 }
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
@@ -34,14 +38,14 @@ async def collect_urls_bing(word, per):
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(headless=True)
         page = await browser.new_page(user_agent=UA)
-        url = f"https://cn.bing.com/images/search?q={quote(word)}&form=HDRSC2"
+        url = f"https://cn.bing.com/images/search?q={quote(word)}&form=HDRSC2&first=1"
         try:
             await page.goto(url, wait_until="domcontentloaded", timeout=20000)
         except Exception as e:
             print(f"  bing load warn: {e}", file=sys.stderr)
-        for _ in range(8):
+        for _ in range(20):
             await page.mouse.wheel(0, 2500)
-            await page.wait_for_timeout(600)
+            await page.wait_for_timeout(500)
         ms = await page.eval_on_selector_all(
             "a.iusc",
             "els => els.map(e => e.getAttribute('m')).filter(x => x)"
