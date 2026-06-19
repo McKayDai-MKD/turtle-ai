@@ -10,7 +10,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from turtle_ai.config import DATA_DIR
+from turtle_ai.config import DATA_DIR, DETECT_CONF
 from turtle_ai.detector import TurtleDetector
 from turtle_ai.embedder import CarapaceEmbedder
 from turtle_ai.pool import Pool
@@ -21,14 +21,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--samples", default="samples/real")
     ap.add_argument("--db", default=str(DATA_DIR / "sep.sqlite"))
+    ap.add_argument("--conf", type=float, default=DETECT_CONF,
+                    help=f"检测置信度阈值（默认 {DETECT_CONF}；网络缩略图可降到 0.10-0.15）")
     ap.add_argument("--out", default=None, help="markdown 报告输出路径")
     args = ap.parse_args()
 
-    det, emb = TurtleDetector(), CarapaceEmbedder()
+    det, emb = TurtleDetector(conf=args.conf), CarapaceEmbedder()
     root = Path(args.samples)
     individuals = sorted(p for p in root.iterdir() if p.is_dir())
     if not individuals:
-        print(f"(未在 {root} 找到个体子目录；先跑 scripts/fetch_baidu_turtles.py)")
+        print(f"(未在 {root} 找到个体子目录；先跑 scripts/fetch_turtle_images.py)")
         return
 
     gallery = {}
@@ -39,7 +41,11 @@ def main():
             imgs = sorted(p for p in d.iterdir() if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"))
             vecs = []
             for img in imgs:
-                ds = det.detect(str(img))
+                try:
+                    ds = det.detect(str(img))
+                except Exception as e:
+                    print(f"warn: {img} 检测异常({type(e).__name__})，跳过", file=sys.stderr)
+                    continue
                 if not ds:
                     print(f"warn: {img} 未检测到龟，跳过", file=sys.stderr)
                     continue
@@ -70,7 +76,7 @@ def main():
         "- `marginal`（0.05≤gap<0.10）：相似个体勉强可分，v1.1 微调可缓",
         "- `inseparable`（gap<0.05）：相似个体分不开 → 启动 v1.1 度量学习（ArcFace/triplet）",
         "",
-        "> 百度图多为非俯视营销图，属弱验证；真·俯视背甲实拍后应复测。",
+        "> 本报告基于网络抓取图（多为必应缩略图，低分辨率、非俯视），属弱验证；真·俯视背甲实拍后应复测。",
     ]
     md = "\n".join(lines)
     print("\n" + md)
