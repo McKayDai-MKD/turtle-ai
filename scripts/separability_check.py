@@ -24,6 +24,7 @@ def main():
     ap.add_argument("--conf", type=float, default=DETECT_CONF,
                     help=f"检测置信度阈值（默认 {DETECT_CONF}；网络缩略图可降到 0.10-0.15）")
     ap.add_argument("--out", default=None, help="markdown 报告输出路径")
+    ap.add_argument("--plot", default=None, help="余弦分布直方图输出路径 (.png)")
     args = ap.parse_args()
 
     det, emb = TurtleDetector(conf=args.conf), CarapaceEmbedder()
@@ -83,6 +84,26 @@ def main():
     if args.out:
         Path(args.out).write_text(md, encoding="utf-8")
         print(f"\n报告已存: {args.out}")
+
+    if args.plot:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        fig, ax = plt.subplots(figsize=(7, 4))
+        ax.hist(self_s, bins="auto", alpha=0.6,
+                label=f"self-pair (mean {s['self_mean']:.3f})", color="#2ca02c")
+        if cross_s:
+            ax.hist(cross_s, bins="auto", alpha=0.6,
+                    label=f"cross-turtle (mean {s['cross_mean']:.3f})", color="#d62728")
+        ax.axvline(s["self_mean"], color="#2ca02c", ls="--", lw=1)
+        ax.axvline(s["cross_mean"], color="#d62728", ls="--", lw=1)
+        ax.set_xlabel("cosine similarity")
+        ax.set_ylabel("vector-pair count")
+        ax.set_title(f"turtle separability: {s['verdict']} (gap={s['gap']:.3f})")
+        ax.legend()
+        fig.tight_layout()
+        fig.savefig(args.plot, dpi=120)
+        print(f"可分性分布图已存: {args.plot}")
 
 
 if __name__ == "__main__":
