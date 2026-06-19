@@ -66,3 +66,31 @@ def summarize(pool, since=None, now=None):
         "turtles": turtles,
         "unnamed_clusters": unnamed_clusters,
     }
+
+
+def build_report(stats, client):
+    """串联 stats → client.report → Report。client 可注入（LLM 或 Stub）。"""
+    return client.report(stats)
+
+
+_LEVEL_EMOJI = {"ok": "🟢", "info": "🔵", "warning": "🟡", "alert": "🔴"}
+_LEVEL_CN = {"ok": "正常", "info": "留意", "warning": "注意", "alert": "需检查"}
+
+
+def render_markdown(report) -> str:
+    lines = [
+        "# 龟状态报告",
+        "",
+        f"**状态**：{_LEVEL_EMOJI.get(report.alert_level, '⬜')} {report.alert_level}"
+        f"（{_LEVEL_CN.get(report.alert_level, '')}）",
+        "",
+        report.summary,
+        "",
+        f"**建议**：{report.advice}",
+        "",
+    ]
+    if report.turtles:
+        lines.append("## 各龟")
+        for tc in report.turtles:
+            lines.append(f"- **{tc.name}**：{tc.comment}")
+    return "\n".join(lines)

@@ -2,7 +2,8 @@
 from datetime import datetime, timedelta
 import numpy as np
 from turtle_ai.pool import Pool
-from turtle_ai.analyst import summarize
+from turtle_ai.analyst import summarize, build_report, render_markdown
+from turtle_ai.llm import StubClient
 
 
 def _v(x):
@@ -52,3 +53,18 @@ def test_summarize_normalizes_date_only_since(tmp_path):
         p.append(_v([1, 0]), ts="2026-06-19T08:00:00", individual_name="大壮")
         stats = summarize(p, since="2026-06-19", now=NOW)
     assert stats["turtles"][0]["obs_count"] == 1   # date-only 归一为当天 00:00
+
+
+def test_build_report_with_stub_and_render():
+    stats = {"window": {"since": "all", "until": "2026-06-19T12:00:00"}, "turtles": [
+        {"name": "大壮", "obs_count": 2, "first_seen": "x", "last_seen": "2026-06-19T10:00:00",
+         "status": "active", "alerts": []},
+        {"name": "小青", "obs_count": 0, "first_seen": None, "last_seen": None,
+         "status": "absent", "alerts": ["absent_in_window"]}],
+        "unnamed_clusters": []}
+    rep = build_report(stats, StubClient())
+    assert rep.alert_level == "alert"             # 小青缺席拉到 alert
+    md = render_markdown(rep)
+    assert "龟状态报告" in md
+    assert "大壮" in md and "小青" in md
+    assert "alert" in md or "需检查" in md or "🔴" in md   # alert_level 体现
