@@ -14,6 +14,9 @@ DB_PATH = DATA_DIR / "observations.sqlite"
 DETECTOR_MODEL = "yolov8s-worldv2.pt"
 DETECTOR_CLASSES = ["turtle"]
 DETECT_CONF = 0.30
+# 微调检测器：若存在(models/turtle_yolov8n.pt)则优先于零样本 YOLO-World 使用
+# （主理人在自己龟上 fine-tune 的 YOLOv8n；不存在则回退零样本）
+FINETUNED_WEIGHTS = CACHE_DIR / "turtle_yolov8n.pt"
 
 
 def detector_weights() -> str:

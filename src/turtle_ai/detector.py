@@ -1,5 +1,6 @@
 # src/turtle_ai/detector.py
-"""YOLO-World zero-shot turtle detector."""
+"""龟检测器：优先用微调 YOLOv8n（models/turtle_yolov8n.pt），
+否则回退零样本 YOLO-World（需 set_classes）。detect() 接口对两者一致。"""
 from dataclasses import dataclass
 from pathlib import Path
 import numpy as np
@@ -23,13 +24,20 @@ def _load_image(image) -> np.ndarray:
 
 class TurtleDetector:
     def __init__(self, weights=None, classes=DETECTOR_CLASSES, conf=DETECT_CONF):
-        from ultralytics import YOLOWorld
-        from .config import detector_weights
+        from .config import detector_weights, FINETUNED_WEIGHTS
         if weights is None:
-            weights = detector_weights()
-        self.model = YOLOWorld(weights)
-        self.model.set_classes(list(classes))
+            weights = str(FINETUNED_WEIGHTS) if FINETUNED_WEIGHTS.exists() else detector_weights()
         self.conf = conf
+        # 微调权重是普通 YOLOv8（类别已固化）；零样本 world 权重需 set_classes
+        if "world" in str(weights).lower():
+            from ultralytics import YOLOWorld
+            self.model = YOLOWorld(weights)
+            self.model.set_classes(list(classes))
+            self.backend = "yolo-world"
+        else:
+            from ultralytics import YOLO
+            self.model = YOLO(weights)
+            self.backend = "finetuned"
 
     def detect(self, image) -> list[Detection]:
         img = _load_image(image)
