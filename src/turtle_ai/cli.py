@@ -26,6 +26,11 @@ def _make_localizer():
     return SIFTExtractor()
 
 
+def _make_app():
+    from .api import create_app
+    return create_app()
+
+
 @click.group()
 def cli():
     """乌龟 AI 识别 MVP。"""
@@ -216,6 +221,17 @@ def report(turtle, since, out, no_llm):
         from pathlib import Path
         Path(out).write_text(md, encoding="utf-8")
         click.echo(f"报告已保存: {out}")
+
+
+@cli.command()
+@click.option("--host", default="0.0.0.0", show_default=True)
+@click.option("--port", default=8000, type=int, show_default=True)
+def serve(host, port):
+    """启动 B2B HTTP API（需 pip -e .[api] 装 fastapi/uvicorn）。"""
+    import uvicorn
+    from .config import API_PREFIX
+    click.echo(f"serving turtle-ai API on http://{host}:{port}{API_PREFIX}")
+    uvicorn.run(_make_app(), host=host, port=port)
 
 
 def _fmt(r):

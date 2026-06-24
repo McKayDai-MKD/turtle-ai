@@ -23,11 +23,11 @@ def _ts() -> str:
 
 def recognize(image, detector, embedder, pool, threshold=MATCH_THRESHOLD,
                head=None, arc_threshold=MATCH_THRESHOLD_ARC,
-               localizer=None, sift_min_inliers=SIFT_MIN_INLIERS):
+               localizer=None, sift_min_inliers=SIFT_MIN_INLIERS, log=True):
     """检测→匹配。localizer(SIFT) 在场且该龟有 sift 描述子时，优先全分辨率纹理匹配；
     SIFT 不达阈值则逐检测回退 CLIP(+head) cosine。存储始终存 raw CLIP；localizer 在场时
     一并存 sift 描述子（抽取已付成本，留作未来 SIFT discover）。返回 list[Recognition]，
-    形状不变 → annotate.draw 直接可用。"""
+    形状不变 → annotate.draw 直接可用。log=False 时只匹配不入库（API 无状态查询用）。"""
     named = pool.named_vectors()
     if head is not None:
         from .head import project
@@ -49,8 +49,9 @@ def recognize(image, detector, embedder, pool, threshold=MATCH_THRESHOLD,
                 rs = match_sift(pts, des, sift_gallery, sift_min_inliers)
                 if rs.name is not None:
                     r = rs                                     # SIFT 命中 → 采用
-        pool.append(v, ts=_ts(), source=_src(image), box=d.box,
-                    individual_name=r.name, sift=(pts, des) if pts is not None else None)
+        if log:
+            pool.append(v, ts=_ts(), source=_src(image), box=d.box,
+                        individual_name=r.name, sift=(pts, des) if pts is not None else None)
         recs.append(Recognition(r.name, r.score, d.box, d.conf))
     return recs
 

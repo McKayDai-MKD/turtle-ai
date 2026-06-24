@@ -58,3 +58,16 @@ KIMI_BASE_URL = "https://coding.dashscope.aliyuncs.com/apps/anthropic"
 KIMI_MODEL = "kimi-k2.5"
 KIMI_MAX_TOKENS = 1024
 ANALYST_STALE_HOURS = 24   # 最后出现距今超过此值 → warning
+
+# B2B HTTP API（多租户，本地优先）
+TENANTS_DIR = DATA_DIR / "tenants"          # 每租户：<id>.sqlite + <id>/arcface.pt
+TENANTS_JSON = DATA_DIR / "tenants.json"    # {api_keys: {key: {tenant_id, name}}}
+API_PREFIX = "/v1"
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024         # 单文件 10 MiB
+
+# 级联（cascade_spike.py 验证：τ=.30/δ=.05 → 89.5% 精度、SIFT 触发 5%、822ms/q）
+CASCADE_TAU = 0.30          # ArcFace 空间 top1 自信阈值
+CASCADE_DELTA = 0.05        # top1-top2 margin ≥ 此值才跳过 SIFT
+CASCADE_TAU_RAW = 0.80      # 无 ArcFace 头（1 龄冷启动）时用 raw CLIP 余弦阈值
+CASCADE_TOPK = 3            # SIFT 只比 top-K 候选龟（核心提速：过滤 gallery dict）
+INFER_CONCURRENCY = 2       # asyncio.Semaphore；溢出 → 503 + Retry-After（no-AVX2 2-CPU）
