@@ -62,6 +62,13 @@ def register(name, images, replace):
         if not vecs:
             raise click.ClickException("no turtle detected in any image")
         reg.register(name, vecs, replace=replace)
+        # 训练/更新 ArcFace 判别嵌入（≥2 只龟；register 后自动训，recognize 用它做判别匹配）
+        named = reg_pool.named_vectors()
+        if len(named) >= 2:
+            from .head import train_head, save_head
+            from .config import HEAD_PATH
+            save_head(train_head(named), HEAD_PATH)
+            click.echo(f"已更新个体识别嵌入（{len(named)} 只龟，{sum(len(v) for v in named.values())} 向量）")
     click.echo(f"已注册 {name} ({len(vecs)} 向量)")
 
 
@@ -75,6 +82,9 @@ def recognize(source, out, every):
     from .pipeline import recognize as run_recognize
     from .annotate import draw
     det, emb = _make_detector(), _make_embedder()
+    from .config import HEAD_PATH
+    from .head import load_head
+    head = load_head(HEAD_PATH) if HEAD_PATH.exists() else None
     pool = _open_pool()
     with pool:
         if source.lower().endswith((".mp4", ".mov", ".avi")):
@@ -85,14 +95,14 @@ def recognize(source, out, every):
                 if not ok:
                     break
                 if idx % every == 0:
-                    recs = run_recognize(frame, det, emb, pool)
+                    recs = run_recognize(frame, det, emb, pool, head=head)
                     for r in recs:
                         click.echo(_fmt(r))
                 idx += 1
             cap.release()
             click.echo("(视频处理完成)")
         else:
-            recs = run_recognize(source, det, emb, pool)
+            recs = run_recognize(source, det, emb, pool, head=head)
             if not recs:
                 click.echo("未检测到龟")
             for r in recs:

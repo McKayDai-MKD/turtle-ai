@@ -32,6 +32,10 @@ VEC_DIM = 512
 
 # Matching
 MATCH_THRESHOLD = 0.80
+# ArcFace 判别空间的匹配阈值（同个体~0.75、异个体~-0.2，取 0.3 干净分开）
+MATCH_THRESHOLD_ARC = 0.30
+# ArcFace 头：register 后自动训练存档；recognize 载入做判别匹配。不存在则用 raw CLIP
+HEAD_PATH = CACHE_DIR / "turtle_arcface.pt"
 
 # Clustering
 MIN_CLUSTER_SIZE = 3

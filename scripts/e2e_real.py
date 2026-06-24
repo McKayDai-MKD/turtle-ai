@@ -34,7 +34,7 @@ def main():
     from turtle_ai.registry import Registry
 
     det, emb = TurtleDetector(), CarapaceEmbedder()
-    print(f"detector backend: {det.backend}（识别阈值 {MATCH_THRESHOLD}）")
+    print(f"detector backend: {det.backend}")
     tr, te = split()
     if Path(DB).exists():
         Path(DB).unlink()
@@ -47,7 +47,16 @@ def main():
             if vecs:
                 reg.register(name, vecs, replace=True)
             print(f"  register {name}: {len(vecs)}/{len(imgs)}")
-        named = pool.named_vectors()           # 干净的已注册 gallery（训练向量）
+        # 训练 ArcFace 判别嵌入（与 cli.register 一致）
+        import numpy as np
+        from turtle_ai.head import train_head, project
+        from turtle_ai.config import MATCH_THRESHOLD_ARC
+        reg_named = pool.named_vectors()
+        head = train_head(reg_named) if len(reg_named) >= 2 else None
+        named_m = ({n: project(np.asarray(m), head) for n, m in reg_named.items()}
+                   if head else reg_named)
+        thr = MATCH_THRESHOLD_ARC if head else MATCH_THRESHOLD
+        print(f"匹配模式: {'ArcFace 判别(阈值 %.2f)' % thr if head else 'raw CLIP(阈值 %.2f)' % thr}")
         for name, imgs in te.items():
             for img in imgs:
                 total += 1
@@ -55,7 +64,9 @@ def main():
                 if not ds:
                     nodet += 1
                     continue
-                r = match(emb.embed(max(ds, key=lambda x: x.conf)), named, MATCH_THRESHOLD)
+                v = emb.embed(max(ds, key=lambda x: x.conf))
+                v_m = project(v, head) if head else v
+                r = match(v_m, named_m, thr)
                 if r.name is None:
                     unk += 1
                 elif r.name == name:
