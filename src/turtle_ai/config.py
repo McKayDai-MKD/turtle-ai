@@ -70,4 +70,5 @@ CASCADE_TAU = 0.30          # ArcFace 空间 top1 自信阈值
 CASCADE_DELTA = 0.05        # top1-top2 margin ≥ 此值才跳过 SIFT
 CASCADE_TAU_RAW = 0.80      # 无 ArcFace 头（1 龄冷启动）时用 raw CLIP 余弦阈值
 CASCADE_TOPK = 3            # SIFT 只比 top-K 候选龟（核心提速：过滤 gallery dict）
+CASCADE_LOWCONF = 0.15      # clip 路径 margin<此值 → low_confidence（建议 accurate 复核）
 INFER_CONCURRENCY = 2       # asyncio.Semaphore；溢出 → 503 + Retry-After（no-AVX2 2-CPU）

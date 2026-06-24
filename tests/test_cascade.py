@@ -47,6 +47,21 @@ def test_confident_clip_path_skips_sift():
     assert res.path == "clip" and res.name == "t0" and res.sift_triggered is False
 
 
+def test_borderline_clip_is_low_confidence():
+    # query 与 t0 同向、但 t1 余弦 0.9（margin 0.1，≥δ 走 clip 但 <CASCADE_LOWCONF）
+    named = _named([1, 0], [0.9, 0.436])
+    res = cascade_recognize(StubDet(), StubEmbedder(_u([1, 0])), StubSift(None), named, {})
+    assert res.path == "clip"
+    assert res.margin == pytest.approx(0.10, abs=0.02)
+    assert res.low_confidence is True                     # 险胜 → 建议客户端 accurate 复核
+
+
+def test_high_margin_clip_not_low_confidence():
+    named = _named([1, 0, 0], [0, 1, 0])
+    res = cascade_recognize(StubDet(), StubEmbedder(_u([1, 0, 0])), StubSift(None), named, {})
+    assert res.path == "clip" and res.low_confidence is False
+
+
 def test_ambiguous_triggers_sift_topk_filtered(monkeypatch):
     # 5 只龟；query=[1,1,1] → t3/t4 并列最高(0.816)、margin 0 → 不自信 → 走 SIFT
     named = _named([1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0], [1, 0, 1])

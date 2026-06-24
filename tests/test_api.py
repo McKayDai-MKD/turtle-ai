@@ -67,6 +67,7 @@ def test_register_then_recognize_closed_loop(tmp_path, monkeypatch):
         assert body["mode"] == "cascade"
         assert body["items"][0]["name"] == "大壮"
         assert body["items"][0]["path"] == "clip"           # 1 龄冷启动 raw CLIP 自信命中
+        assert body["items"][0]["low_confidence"] is False  # margin 大 → 不标记
 
 
 def test_recognize_unknown_returns_null(tmp_path, monkeypatch):

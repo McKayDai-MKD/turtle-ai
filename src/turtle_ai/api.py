@@ -133,7 +133,7 @@ def _recognize_sync(models, store: TenantStore, mode, file_bytes, content_type):
             recs = run_recognize(img, models.detector, models.embedder, pool,
                                  head=head, localizer=models.sift, log=False)
             return [{"name": r.name, "score": r.score, "box": list(r.box),
-                     "conf": r.conf, "path": None} for r in recs]
+                     "conf": r.conf, "path": None, "low_confidence": False} for r in recs]
         named = pool.named_vectors()
         named_sift = pool.named_sift()
         head = _load_head_if(store.head_path)
@@ -141,7 +141,7 @@ def _recognize_sync(models, store: TenantStore, mode, file_bytes, content_type):
     for d in models.detector.detect(img):
         res = cascade_recognize(d, models.embedder, models.sift, named, named_sift, head=head)
         items.append({"name": res.name, "score": res.score, "box": list(res.box),
-                      "conf": res.conf, "path": res.path})
+                      "conf": res.conf, "path": res.path, "low_confidence": res.low_confidence})
     return items
 
 
