@@ -4,7 +4,9 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from .matcher import match
-from .config import MATCH_THRESHOLD, MATCH_THRESHOLD_ARC, MIN_DISCOVER_OBS, MIN_CLUSTER_SIZE
+from .sift import match_sift
+from .config import (MATCH_THRESHOLD, MATCH_THRESHOLD_ARC, MIN_DISCOVER_OBS,
+                     MIN_CLUSTER_SIZE, SIFT_MIN_INLIERS)
 
 
 @dataclass
@@ -20,9 +22,12 @@ def _ts() -> str:
 
 
 def recognize(image, detector, embedder, pool, threshold=MATCH_THRESHOLD,
-               head=None, arc_threshold=MATCH_THRESHOLD_ARC):
-    """检测→嵌入→匹配。head(ArcFace) 非空时，匹配前把 query 与 gallery 投影到判别空间；
-    存储仍存 raw CLIP（head 是可重训的匹配期投影器）。"""
+               head=None, arc_threshold=MATCH_THRESHOLD_ARC,
+               localizer=None, sift_min_inliers=SIFT_MIN_INLIERS):
+    """检测→匹配。localizer(SIFT) 在场且该龟有 sift 描述子时，优先全分辨率纹理匹配；
+    SIFT 不达阈值则逐检测回退 CLIP(+head) cosine。存储始终存 raw CLIP；localizer 在场时
+    一并存 sift 描述子（抽取已付成本，留作未来 SIFT discover）。返回 list[Recognition]，
+    形状不变 → annotate.draw 直接可用。"""
     named = pool.named_vectors()
     if head is not None:
         from .head import project
@@ -31,12 +36,21 @@ def recognize(image, detector, embedder, pool, threshold=MATCH_THRESHOLD,
         thr = arc_threshold
     else:
         thr = threshold
+    sift_gallery = pool.named_sift() if localizer is not None else None
     recs = []
     for d in detector.detect(image):
-        v = embedder.embed(d)                                  # raw CLIP 512（存原始）
+        v = embedder.embed(d)                                  # raw CLIP（存原始 + CLIP 回退）
         v_match = project(v, head) if head is not None else v
-        r = match(v_match, named, thr)
-        pool.append(v, ts=_ts(), source=_src(image), box=d.box, individual_name=r.name)
+        r = match(v_match, named, thr)                         # CLIP 结果（基线 / 回退）
+        pts, des = None, None
+        if localizer is not None and sift_gallery:
+            pts, des = localizer.extract(d)
+            if pts is not None:
+                rs = match_sift(pts, des, sift_gallery, sift_min_inliers)
+                if rs.name is not None:
+                    r = rs                                     # SIFT 命中 → 采用
+        pool.append(v, ts=_ts(), source=_src(image), box=d.box,
+                    individual_name=r.name, sift=(pts, des) if pts is not None else None)
         recs.append(Recognition(r.name, r.score, d.box, d.conf))
     return recs
 

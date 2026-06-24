@@ -37,6 +37,15 @@ MATCH_THRESHOLD_ARC = 0.30
 # ArcFace 头：register 后自动训练存档；recognize 载入做判别匹配。不存在则用 raw CLIP
 HEAD_PATH = CACHE_DIR / "turtle_arcface.pt"
 
+# SIFT 局部描述子（个体识别 v1.3）：全分辨率龟背纹理指纹匹配，primary 认龟路径。
+# detect 出来的 crop 已排除背景，直接全尺寸提 SIFT（不再中心裁剪）。
+SIFT_MAX_FEATURES = 4000      # 每图关键点上限（POC 值；crop 比 POC 中心裁剪更紧，是上限不是下限）
+SIFT_LOWE = 0.75              # Lowe 比值测试阈值
+SIFT_RANSAC = 5.0             # RANSAC 单应内点像素阈值
+SIFT_MIN_INLIERS = 12         # 低于此内点数视为不匹配 → 回退 CLIP
+CLAHE_CLIP = 2.0              # 提特征前 CLAHE 去光照不均（湿壳反光）
+CLAHE_TILE = (8, 8)
+
 # Clustering
 MIN_CLUSTER_SIZE = 3
 MIN_DISCOVER_OBS = 10

@@ -37,3 +37,20 @@ class FakeEmbedder:
 
     def embed_batch(self, crops):
         return np.stack([self.embed(c) for c in crops])
+
+
+class FakeLocalizer:
+    """合成 SIFT 特征：由 Detection 上 stash 的 .axis 决定（对齐 FakeEmbedder 读 .axis）。
+    描述子用按 axis idx 播种的随机矩阵（行各不相同）——同源→同描述子→RANSAC 全内点；
+    异源→独立随机→近似正交→0 内点（与 test_sift._feat 同构，已验证）。点云跨源相同。"""
+    def extract(self, detection_or_crop):
+        axis = getattr(detection_or_crop, "axis", None)
+        if axis is None:
+            return None, None
+        idx = int(np.argmax(axis))
+        rng = np.random.default_rng(idx)
+        n = 20
+        pts = (rng.random((n, 2)) * 200).astype(np.float32)      # 非共线，同源→同点云
+        des = rng.standard_normal((n, 128)).astype(np.float32)
+        des /= np.linalg.norm(des, axis=1, keepdims=True) + 1e-9
+        return pts, des

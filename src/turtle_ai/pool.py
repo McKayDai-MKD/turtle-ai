@@ -1,7 +1,9 @@
 # src/turtle_ai/pool.py
 """SQLite observation store. One row per detected turtle embedding."""
+import io
 import json
 import sqlite3
+import time
 from pathlib import Path
 import numpy as np
 from .config import DB_PATH, VEC_DIM
@@ -14,7 +16,8 @@ CREATE TABLE IF NOT EXISTS observations (
   source TEXT,
   box TEXT,
   individual_name TEXT,
-  cluster_label INTEGER
+  cluster_label INTEGER,
+  sift BLOB
 );
 """
 
@@ -27,12 +30,46 @@ def _decode(blob: bytes) -> np.ndarray:
     return np.frombuffer(blob, dtype=np.float32).copy()
 
 
+def _encode_sift(sift) -> bytes | None:
+    """sift=(pts[N,2], des[N,128]) → 压缩 bytes（变长 N，np.savez 自带形状）。"""
+    if sift is None:
+        return None
+    pts, des = sift
+    buf = io.BytesIO()
+    np.savez_compressed(buf, pts=np.asarray(pts, dtype=np.float32), des=np.asarray(des, dtype=np.float32))
+    return buf.getvalue()
+
+
+def _decode_sift(blob: bytes):
+    if blob is None:
+        return None
+    z = np.load(io.BytesIO(blob))
+    return z["pts"], z["des"]
+
+
 class Pool:
     def __init__(self, db_path=DB_PATH):
         self.path = Path(db_path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(self.path)
         self.conn.executescript(SCHEMA)
+        self._migrate()
+
+    def _migrate(self):
+        """老库没有 sift 列时补上（幂等；ALTER 是原子的，并发开库时重试 locked）。"""
+        cols = {r[1] for r in self.conn.execute("PRAGMA table_info(observations)")}
+        if "sift" in cols:
+            return
+        for _ in range(3):
+            try:
+                self.conn.execute("ALTER TABLE observations ADD COLUMN sift BLOB")
+                self.conn.commit()
+                return
+            except sqlite3.OperationalError as e:
+                if "locked" in str(e).lower():
+                    time.sleep(0.2)
+                    continue
+                raise
 
     def close(self):
         self.conn.close()
@@ -43,12 +80,13 @@ class Pool:
     def __exit__(self, *a):
         self.close()
 
-    def append(self, vector, ts=None, source=None, box=None, individual_name=None, cluster_label=None):
+    def append(self, vector, ts=None, source=None, box=None, individual_name=None,
+               cluster_label=None, sift=None):
         box_json = json.dumps(list(box)) if box is not None else None
         cur = self.conn.execute(
-            "INSERT INTO observations(vector,ts,source,box,individual_name,cluster_label)"
-            " VALUES(?,?,?,?,?,?)",
-            (_encode(vector), ts, source, box_json, individual_name, cluster_label),
+            "INSERT INTO observations(vector,ts,source,box,individual_name,cluster_label,sift)"
+            " VALUES(?,?,?,?,?,?,?)",
+            (_encode(vector), ts, source, box_json, individual_name, cluster_label, _encode_sift(sift)),
         )
         self.conn.commit()
         return cur.lastrowid
@@ -61,6 +99,18 @@ class Pool:
         for name, blob in rows:
             groups.setdefault(name, []).append(_decode(blob))
         return {n: np.stack(v) for n, v in groups.items()}
+
+    def named_sift(self) -> dict:
+        """{name: list[(pts, des)]}——仅含已抽出 SIFT 描述子的已命名龟（变长，不能 stack）。
+        register 前的老龟没有 sift → 不在此字典，recognize 时回退 CLIP。"""
+        rows = self.conn.execute(
+            "SELECT individual_name, sift FROM observations "
+            "WHERE individual_name IS NOT NULL AND sift IS NOT NULL"
+        ).fetchall()
+        groups: dict[str, list] = {}
+        for name, blob in rows:
+            groups.setdefault(name, []).append(_decode_sift(blob))
+        return groups
 
     def unnamed(self):
         rows = self.conn.execute(

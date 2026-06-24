@@ -21,6 +21,11 @@ def _open_pool():
     return Pool(DB_PATH)
 
 
+def _make_localizer():
+    from .sift import SIFTExtractor
+    return SIFTExtractor()
+
+
 @click.group()
 def cli():
     """乌龟 AI 识别 MVP。"""
@@ -44,11 +49,11 @@ def register(name, images, replace):
     """注册一只龟（多张背甲图）。"""
     if not images:
         raise click.ClickException("至少提供一张图片")
-    det, emb = _make_detector(), _make_embedder()
+    det, emb, loc = _make_detector(), _make_embedder(), _make_localizer()
     reg_pool = _open_pool()
     from .registry import Registry
     reg = Registry(reg_pool)
-    vecs = []
+    vecs, sifts = [], []
     with reg_pool:
         for img in images:
             ds = det.detect(img)
@@ -59,9 +64,10 @@ def register(name, images, replace):
                 click.echo(f"warn: {img} 检测到 {len(ds)} 只龟，取置信度最高的一只（一次只注册一只）", err=True)
             d = max(ds, key=lambda x: x.conf)
             vecs.append(emb.embed(d))
+            sifts.append(loc.extract(d))          # (pts,des) 或 (None,None)
         if not vecs:
             raise click.ClickException("no turtle detected in any image")
-        reg.register(name, vecs, replace=replace)
+        reg.register(name, vecs, sifts=sifts, replace=replace)
         # 训练/更新 ArcFace 判别嵌入（≥2 只龟；register 后自动训，recognize 用它做判别匹配）
         named = reg_pool.named_vectors()
         if len(named) >= 2:
@@ -102,7 +108,7 @@ def recognize(source, out, every):
             cap.release()
             click.echo("(视频处理完成)")
         else:
-            recs = run_recognize(source, det, emb, pool, head=head)
+            recs = run_recognize(source, det, emb, pool, head=head, localizer=_make_localizer())
             if not recs:
                 click.echo("未检测到龟")
             for r in recs:

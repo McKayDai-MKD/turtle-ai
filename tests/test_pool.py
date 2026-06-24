@@ -54,3 +54,43 @@ def test_observation_timeline_named_with_ts(tmp_path):
     names = sorted(t["name"] for t in tl)
     assert names == ["大壮", "大壮"]
     assert all(t["ts"] for t in tl)
+
+
+# --- SIFT 描述子存储 / 迁移 ---
+def test_sift_roundtrip_and_named_sift(tmp_path):
+    with Pool(tmp_path / "t.sqlite") as p:
+        pts = np.array([[1.0, 2.0], [3.0, 4.0]], np.float32)
+        des = np.array([[1.0, 0.0], [0.0, 1.0]], np.float32)
+        p.append(_v([1, 0]), individual_name="大壮", sift=(pts, des))
+        ns = p.named_sift()
+        assert set(ns) == {"大壮"}
+        r_pts, r_des = ns["大壮"][0]
+        np.testing.assert_array_equal(r_pts, pts)
+        np.testing.assert_array_equal(r_des, des)
+
+
+def test_named_sift_skips_null(tmp_path):
+    with Pool(tmp_path / "t.sqlite") as p:
+        p.append(_v([1, 0]), individual_name="大壮")            # 无 sift → 跳过
+        p.append(_v([0, 1]), individual_name="小青",
+                 sift=(np.zeros((2, 2), np.float32), np.zeros((2, 3), np.float32)))
+        assert set(p.named_sift()) == {"小青"}
+
+
+def test_migrates_old_db_adds_sift_column(tmp_path):
+    import sqlite3
+    db = tmp_path / "old.sqlite"
+    conn = sqlite3.connect(db)
+    conn.executescript("""CREATE TABLE observations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, vector BLOB NOT NULL, ts TEXT,
+      source TEXT, box TEXT, individual_name TEXT, cluster_label INTEGER);""")
+    conn.execute("INSERT INTO observations(vector) VALUES(?)", (b"\x00\x00\x80\x3f",))
+    conn.commit(); conn.close()
+    with Pool(db) as p:                                       # 老库 → 迁移加 sift 列
+        cols = {r[1] for r in p.conn.execute("PRAGMA table_info(observations)")}
+        assert "sift" in cols
+        assert p.list_named() == []                           # 老行仍可读（无 named）
+    # 再次打开幂等
+    with Pool(db) as p:
+        cols = {r[1] for r in p.conn.execute("PRAGMA table_info(observations)")}
+    assert "sift" in cols
