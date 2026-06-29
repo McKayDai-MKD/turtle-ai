@@ -76,9 +76,9 @@ class ModelsState:
 
 def _load_real_models() -> ModelsState:
     from .detector import TurtleDetector
-    from .embedder import CarapaceEmbedder
+    from .embedder import make_embedder
     from .sift import SIFTExtractor
-    return ModelsState(TurtleDetector(), CarapaceEmbedder(), SIFTExtractor())
+    return ModelsState(TurtleDetector(), make_embedder(), SIFTExtractor())
 
 
 # ---------------- 图片解码 ----------------
@@ -103,20 +103,25 @@ def _load_head_if(path: Path):
 
 # ---------------- 同步重活（在线程池跑） ----------------
 def _register_sync(models, store: TenantStore, name, blobs, replace):
-    vecs, sifts = [], []
+    from .color import color_fingerprint
+    use_backbone = not getattr(models.embedder, "needs_head", True)
+    vecs, sifts, colors = [], [], []
     for b, ct in blobs:
         img = _decode(b, ct)
         ds = models.detector.detect(img)
         if not ds:
             continue
         d = max(ds, key=lambda x: x.conf)
-        vecs.append(models.embedder.embed(d)); sifts.append(models.sift.extract(d))
+        vecs.append(models.embedder.embed(d))
+        if not use_backbone:                                  # 旧 CLIP 才存 SIFT
+            sifts.append(models.sift.extract(d))
+        colors.append(color_fingerprint(d.crop))
     if not vecs:
         raise HTTPException(422, "no turtle detected in any image")
     with store.open_pool() as pool:
-        Registry(pool).register(name, vecs, sifts=sifts, replace=replace)
+        Registry(pool).register(name, vecs, sifts=sifts or None, replace=replace, color_fps=colors)
         named = pool.named_vectors()
-        if len(named) >= 2:                                   # ≥2 只才训 ArcFace 头
+        if not use_backbone and len(named) >= 2:              # 旧 CLIP 才训 ArcFace 头
             from .head import train_head, save_head
             store.head_path.parent.mkdir(parents=True, exist_ok=True)
             save_head(train_head(named), store.head_path)
@@ -126,7 +131,19 @@ def _register_sync(models, store: TenantStore, name, blobs, replace):
 
 def _recognize_sync(models, store: TenantStore, mode, file_bytes, content_type):
     img = _decode(file_bytes, content_type)
+    use_backbone = not getattr(models.embedder, "needs_head", True)
     with store.open_pool() as pool:
+        if use_backbone:
+            # 新骨干：四层防御（可见度+骨干+margin+颜色校验），log=False 不污染库
+            from .pipeline import recognize as run_recognize
+            from .config import EMBED_BACKBONE_THRESHOLD, EMBED_BACKBONE_MARGIN
+            recs = run_recognize(img, models.detector, models.embedder, pool,
+                                 head=None, localizer=None, log=False,
+                                 threshold=EMBED_BACKBONE_THRESHOLD,
+                                 min_margin=EMBED_BACKBONE_MARGIN)
+            return [{"name": r.name, "score": r.score, "box": list(r.box),
+                     "conf": r.conf, "path": "backbone", "low_confidence": False} for r in recs]
+        # 旧 CLIP：cascade（CLIP粗排→top-K SIFT）
         if mode == "accurate":                               # SIFT-first 94.7%，不入库
             from .pipeline import recognize as run_recognize
             head = _load_head_if(store.head_path)

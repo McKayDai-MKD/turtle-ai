@@ -2,7 +2,7 @@
 """turtleai CLI."""
 import click
 
-from .config import DB_PATH, MIN_DISCOVER_OBS, VIDEO_EVERY
+from .config import DB_PATH, MIN_DISCOVER_OBS, VIDEO_EVERY, MATCH_THRESHOLD
 
 
 # --- factories (overridable in tests) ---
@@ -12,8 +12,8 @@ def _make_detector():
 
 
 def _make_embedder():
-    from .embedder import CarapaceEmbedder
-    return CarapaceEmbedder()
+    from .embedder import make_embedder
+    return make_embedder()
 
 
 def _open_pool():
@@ -58,7 +58,8 @@ def register(name, images, replace):
     reg_pool = _open_pool()
     from .registry import Registry
     reg = Registry(reg_pool)
-    vecs, sifts = [], []
+    vecs, sifts, colors = [], [], []
+    from .color import color_fingerprint
     with reg_pool:
         for img in images:
             ds = det.detect(img)
@@ -69,17 +70,20 @@ def register(name, images, replace):
                 click.echo(f"warn: {img} 检测到 {len(ds)} 只龟，取置信度最高的一只（一次只注册一只）", err=True)
             d = max(ds, key=lambda x: x.conf)
             vecs.append(emb.embed(d))
-            sifts.append(loc.extract(d))          # (pts,des) 或 (None,None)
+            if loc is not None:
+                sifts.append(loc.extract(d))      # (pts,des) 或 (None,None)
+            colors.append(color_fingerprint(d.crop))
         if not vecs:
             raise click.ClickException("no turtle detected in any image")
-        reg.register(name, vecs, sifts=sifts, replace=replace)
-        # 训练/更新 ArcFace 判别嵌入（≥2 只龟；register 后自动训，recognize 用它做判别匹配）
-        named = reg_pool.named_vectors()
-        if len(named) >= 2:
-            from .head import train_head, save_head
-            from .config import HEAD_PATH
-            save_head(train_head(named), HEAD_PATH)
-            click.echo(f"已更新个体识别嵌入（{len(named)} 只龟，{sum(len(v) for v in named.values())} 向量）")
+        reg.register(name, vecs, sifts=sifts or None, replace=replace, color_fps=colors)
+        # 旧 CLIP 嵌入器需训 ArcFace 头做判别投影；新骨干(TurtleEmbedder)自带判别，跳过
+        if getattr(emb, "needs_head", True):
+            named = reg_pool.named_vectors()
+            if len(named) >= 2:
+                from .head import train_head, save_head
+                from .config import HEAD_PATH
+                save_head(train_head(named), HEAD_PATH)
+                click.echo(f"已更新个体识别嵌入（{len(named)} 只龟，{sum(len(v) for v in named.values())} 向量）")
     click.echo(f"已注册 {name} ({len(vecs)} 向量)")
 
 
@@ -93,9 +97,18 @@ def recognize(source, out, every):
     from .pipeline import recognize as run_recognize
     from .annotate import draw
     det, emb = _make_detector(), _make_embedder()
-    from .config import HEAD_PATH
-    from .head import load_head
-    head = load_head(HEAD_PATH) if HEAD_PATH.exists() else None
+    use_backbone = not getattr(emb, "needs_head", True)
+    # 旧 CLIP 嵌入器需 ArcFace 头投影；新骨干(TurtleEmbedder)自带判别，head=None
+    head = None
+    if not use_backbone:
+        from .config import HEAD_PATH
+        from .head import load_head
+        head = load_head(HEAD_PATH) if HEAD_PATH.exists() else None
+    # 新骨干：纯嵌入最近邻（SIFT 跨域不可靠，禁用）；旧 CLIP：SIFT 优先回退 CLIP
+    loc = None if use_backbone else _make_localizer()
+    from .config import EMBED_BACKBONE_THRESHOLD, EMBED_BACKBONE_MARGIN
+    thr = EMBED_BACKBONE_THRESHOLD if use_backbone else MATCH_THRESHOLD
+    margin = EMBED_BACKBONE_MARGIN if use_backbone else 0.0   # 骨干开集拒识
     pool = _open_pool()
     with pool:
         if source.lower().endswith((".mp4", ".mov", ".avi")):
@@ -106,14 +119,18 @@ def recognize(source, out, every):
                 if not ok:
                     break
                 if idx % every == 0:
-                    recs = run_recognize(frame, det, emb, pool, head=head)
+                    recs = run_recognize(frame, det, emb, pool, head=head,
+                                         localizer=loc, threshold=thr, min_margin=margin,
+                                         log=False)
                     for r in recs:
                         click.echo(_fmt(r))
                 idx += 1
             cap.release()
             click.echo("(视频处理完成)")
         else:
-            recs = run_recognize(source, det, emb, pool, head=head, localizer=_make_localizer())
+            recs = run_recognize(source, det, emb, pool, head=head,
+                                 localizer=loc, threshold=thr, min_margin=margin,
+                                 log=False)
             if not recs:
                 click.echo("未检测到龟")
             for r in recs:

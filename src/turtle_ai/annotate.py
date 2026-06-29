@@ -11,15 +11,46 @@ def _to_ndarray(image):
     return image
 
 
+def _zh_font(size):
+    """找一个支持中文的字体；没有则 fallback（中文会失败但不崩）。"""
+    from PIL import ImageFont
+    for p in ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+              "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+              "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+              "/usr/share/fonts/truetype/arphic/uming.ttc",
+              "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"):
+        try:
+            return ImageFont.truetype(p, size)
+        except Exception:
+            continue
+    return ImageFont.load_default()
+
+
 def draw(image, recognitions, out_path=None):
+    """画框+ID。用 PIL 画以支持中文（cv2.putText 写中文乱码）。
+    unknown 用红框，已识别用绿框，便于一眼区分新龟。"""
     import cv2
+    from PIL import Image, ImageDraw, ImageFont
     img = _to_ndarray(image).copy()
+    pil = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+    dr = ImageDraw.Draw(pil)
+    H, W = img.shape[:2]
+    font = _zh_font(max(24, int(min(W, H) / 40)))   # 按图大小自适应字号
     for r in recognitions:
         x1, y1, x2, y2 = r.box
-        label = f"{r.name} {r.score:.2f}" if r.name else f"unknown {r.score:.2f}"
-        cv2.rectangle(img, (x1, y1), (x2, y2), (0, 255, 0), 2)
-        cv2.putText(img, label, (x1, max(0, y1 - 8)),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
+        known = r.name is not None
+        color = (0, 255, 0) if known else (255, 0, 0)            # 绿=识别 / 红=unknown
+        label = f"{r.name} {r.score:.2f}" if known else f"unknown {r.score:.2f}"
+        dr.rectangle([x1, y1, x2, y2], outline=color, width=max(3, W // 400))
+        # 文字背景条，避免压在龟上看不清
+        try:
+            tw, th = dr.textbbox((0, 0), label, font=font)[2:]
+        except Exception:
+            tw, th = font.getsize(label) if hasattr(font, "getsize") else (120, 24)
+        ty = max(0, y1 - th - 6)
+        dr.rectangle([x1, ty, x1 + tw + 8, ty + th + 4], fill=color)
+        dr.text((x1 + 4, ty + 2), label, fill=(0, 0, 0), font=font)
+    img = cv2.cvtColor(np.array(pil), cv2.COLOR_RGB2BGR)
     if out_path is not None:
         cv2.imwrite(str(out_path), img)
     return img

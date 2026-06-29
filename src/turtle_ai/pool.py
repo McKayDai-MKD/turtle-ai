@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS observations (
   box TEXT,
   individual_name TEXT,
   cluster_label INTEGER,
-  sift BLOB
+  sift BLOB,
+  color_fp BLOB
 );
 """
 
@@ -56,20 +57,21 @@ class Pool:
         self._migrate()
 
     def _migrate(self):
-        """老库没有 sift 列时补上（幂等；ALTER 是原子的，并发开库时重试 locked）。"""
+        """老库补 sift / color_fp 列（幂等；ALTER 原子，并发重试 locked）。"""
         cols = {r[1] for r in self.conn.execute("PRAGMA table_info(observations)")}
-        if "sift" in cols:
-            return
-        for _ in range(3):
-            try:
-                self.conn.execute("ALTER TABLE observations ADD COLUMN sift BLOB")
-                self.conn.commit()
-                return
-            except sqlite3.OperationalError as e:
-                if "locked" in str(e).lower():
-                    time.sleep(0.2)
-                    continue
-                raise
+        for col in ("sift", "color_fp"):
+            if col in cols:
+                continue
+            for _ in range(3):
+                try:
+                    self.conn.execute(f"ALTER TABLE observations ADD COLUMN {col} BLOB")
+                    self.conn.commit()
+                    break
+                except sqlite3.OperationalError as e:
+                    if "locked" in str(e).lower():
+                        time.sleep(0.2)
+                        continue
+                    raise
 
     def close(self):
         self.conn.close()
@@ -81,12 +83,13 @@ class Pool:
         self.close()
 
     def append(self, vector, ts=None, source=None, box=None, individual_name=None,
-               cluster_label=None, sift=None):
+               cluster_label=None, sift=None, color_fp=None):
         box_json = json.dumps(list(box)) if box is not None else None
         cur = self.conn.execute(
-            "INSERT INTO observations(vector,ts,source,box,individual_name,cluster_label,sift)"
-            " VALUES(?,?,?,?,?,?,?)",
-            (_encode(vector), ts, source, box_json, individual_name, cluster_label, _encode_sift(sift)),
+            "INSERT INTO observations(vector,ts,source,box,individual_name,cluster_label,sift,color_fp)"
+            " VALUES(?,?,?,?,?,?,?,?)",
+            (_encode(vector), ts, source, box_json, individual_name, cluster_label,
+             _encode_sift(sift), _encode(color_fp) if color_fp is not None else None),
         )
         self.conn.commit()
         return cur.lastrowid
@@ -111,6 +114,20 @@ class Pool:
         for name, blob in rows:
             groups.setdefault(name, []).append(_decode_sift(blob))
         return groups
+
+    def named_color(self) -> dict:
+        """{name: color_fp[4]}——每只已命名龟的颜色指纹均值（明度/亮区/深斑/饱和）。
+        无 color_fp 的老龟不在此字典；recognize 时缺颜色指纹则跳过颜色校验。
+        注：曾试范围法(min/max)防同龟光照变化误拒，但龟11/龟12 范围重叠致冲突拒识失效，
+        权衡后用均值法（龟间区分优先，误拒风险实测未发生）。"""
+        rows = self.conn.execute(
+            "SELECT individual_name, color_fp FROM observations "
+            "WHERE individual_name IS NOT NULL AND color_fp IS NOT NULL"
+        ).fetchall()
+        groups: dict[str, list] = {}
+        for name, blob in rows:
+            groups.setdefault(name, []).append(_decode(blob))
+        return {n: np.stack(v).mean(axis=0) for n, v in groups.items()}
 
     def unnamed(self):
         rows = self.conn.execute(

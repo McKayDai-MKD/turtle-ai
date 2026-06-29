@@ -14,9 +14,10 @@ DB_PATH = DATA_DIR / "observations.sqlite"
 DETECTOR_MODEL = "yolov8s-worldv2.pt"
 DETECTOR_CLASSES = ["turtle"]
 DETECT_CONF = 0.30
-# 微调检测器：若存在(models/turtle_yolov8n.pt)则优先于零样本 YOLO-World 使用
-# （主理人在自己龟上 fine-tune 的 YOLOv8n；不存在则回退零样本）
-FINETUNED_WEIGHTS = CACHE_DIR / "turtle_yolov8n.pt"
+# 微调检测器：多龟同框 fine-tune 的 YOLOv8n（33图153框标注，mAP50=0.95，能框出多只龟）。
+# 旧的 turtle_yolov8n.pt 是单龟满画幅 fine-tune，同框只框1只，已弃用。
+# 不存在则回退零样本 YOLO-World。
+FINETUNED_WEIGHTS = CACHE_DIR / "turtle_multi.pt"
 
 
 def detector_weights() -> str:
@@ -25,10 +26,25 @@ def detector_weights() -> str:
     local = CACHE_DIR / DETECTOR_MODEL
     return str(local) if local.exists() else DETECTOR_MODEL
 
-# Embedder (CLIP)
+# Embedder (CLIP) — 旧嵌入器，512 维。难分变异龟区分不开，仅作 fallback/历史兼容。
 EMBED_MODEL = "ViT-B-32"
 EMBED_PRETRAINED = "openai"
 VEC_DIM = 512
+
+# 龟个体嵌入骨干（re-ID，开放世界正解）：ResNet18 冻骨干 + ArcFace 投影头 → 128 维归一化嵌入。
+# 训一次全网共用，新龟注册=抽嵌入入库零重训（替代 CLIP+ArcFace头 整条链）。
+# 训练见 scripts/embed_train.py；留一法同域 100%、6只难分变异龟全分开。
+EMBED_BACKBONE_PATH = CACHE_DIR / "turtle_embed.pt"   # 训练产物存这里（embed_train.py 默认存 data/embed/，部署时拷到 models/）
+EMBED_BACKBONE_DIM = 128
+EMBED_BACKBONE_THRESHOLD = 0.60   # 跨域余弦阈值；<此值标 unknown。真大壮跨域~0.64-0.75，错认黄缘~0.51，0.60 分开
+EMBED_BACKBONE_MARGIN = 0.08      # top1-top2 margin 阈值；<此值=模型犹豫→拒识标 unknown（开集拒识，不误剔小龟）
+# 可见度过滤：检测框内"低饱和像素占比"（=背景占比）。背甲露出少→背景多→占比高。
+# >此值=龟不完整/只露头（人眼也难认）→跳过识别不送骨干（不误剔小龟：小龟完整时背甲占满框占比低）。
+# 实测：完整龟<35%，部分露出>40%，取 0.40。
+VISIBILITY_BG_RATIO = 0.40
+# 颜色校验：骨干 top1 后校验查询框颜色指纹 vs top1龟指纹距离。>此值=颜色不符→拒识。
+# 实测同龟<0.1，龟11 vs 错认框4~0.3。骨干偏纹理忽略颜色（不够白认成龟11），颜色校验补这层。
+COLOR_DISTANCE_MAX = 0.15
 
 # Matching
 MATCH_THRESHOLD = 0.80

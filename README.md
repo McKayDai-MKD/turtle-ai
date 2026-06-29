@@ -97,3 +97,44 @@ curl -H "X-API-Key: <key>" -F file=@photo.jpg http://localhost:8000/v1/recognize
 
 **结论**：联网跑一次 `turtleai bootstrap` 即可把所有模型下载/缓存到位，之后全部离线。
 
+## 个体识别骨干（v2，开放世界 re-ID）
+
+多龟同框认龟的开放世界正解：**通用检测器 + 通用嵌入骨干 + 每租户独立向量库**（非 YOLO 多类分类——分类要重训，开放世界破产）。新龟注册=抽嵌入入库，零重训。
+
+### 架构
+
+```
+检测(models/turtle_multi.pt, 多龟同框 mAP50=0.95)
+  → 可见度过滤(背景占比>40% 跳过，不送骨干)
+  → 嵌入骨干(models/turtle_embed.pt, ResNet18+ArcFace, 128维)
+  → margin 拒识(top1-top2<0.08 标 unknown)
+  → 颜色校验(颜色最近邻≠骨干top1 拒识；颜色差距过大拒识)
+  → 租户龟库最近邻匹配
+```
+
+**五层防御**（保守拒识，不硬塞 ID）：
+1. 可见度过滤——只露头/部分露出跳过（不误剔小龟）
+2. 骨干 + other 负样本——非库龟（如黄缘）不被错认
+3. margin 拒识——模型犹豫标 unknown
+4. 颜色差距拒识——颜色完全不符拒识
+5. 颜色冲突拒识——骨干 top1≠颜色最近邻拒识（龟11/龟12 混淆）
+
+### 训练嵌入骨干
+
+```bash
+python scripts/embed_train.py --epochs 50 --pseudo   # --pseudo 域对齐(同框伪标签补gallery)
+```
+
+- 数据：10 个体龟注册图 + 8 物种非库龟当 `other` 类负样本（开放世界拒识关键）
+- 留一法同域 100%；非库龟拒识 96%
+- `--pseudo`：用现有骨干在同框帧收集高置信+颜色通过的 crop 补训练，缓解跨域衰减（注册高清→同框小图）
+
+### 关键坑
+
+- `recognize` 必须 `log=False`（否则同框框写进库自我污染→top1=1.0）
+- 本机无 AVX2：装 label-studio 会升回完整 polars 致训练崩，需 `pip install polars-lts-cpu`；训练设 `POLARS_SKIP_CPU_CHECK=1`
+- 颜色校验用均值法（曾试范围法防同龟光照变化误拒，但龟11/龟12 范围重叠致冲突拒识失效，权衡用均值法）
+
+详见 `docs/superpowers/specs` 与 memory `turtle-embed-backbone-plan`。
+
+
