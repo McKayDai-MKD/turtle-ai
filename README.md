@@ -21,6 +21,32 @@ flowchart TD
     J --> K["Backfill history<br/>past observations get the new name"]
 ```
 
+## What it looks like
+
+Two neighbouring frames of the same tank. **Green** = an enrolled turtle, labelled with its id
+and cosine score. **Red** = `unknown` — either not registered yet, or at an angle where the
+shell isn't readable.
+
+![recognition across two frames](docs/demo-group.jpg)
+
+Notice `#11` scores 0.88 in one frame and 0.78 in the other. That drift is normal and worth
+showing: a 0.51 is not the same claim as a 0.88, and the tool doesn't pretend otherwise by
+rounding them all to "identified".
+
+The gap between enrolment and reality is the whole accuracy story:
+
+![enrolment photos versus field photo](docs/demo-reference.jpg)
+
+The two photos in the middle are what enrolment looks like — top-down, out of the water, whole
+carapace, decent light. The panels either side are the same turtles in a tank: oblique, through
+water, partly occluded by each other. Same animals, much harder images. This is why the README
+says top-down carapace shots work and snapshots from the water's edge don't.
+
+![labelling pass](docs/labeling.jpg)
+
+Data preparation was the least glamorous part and took the longest: a labelling pass over the
+frames to establish which box is which animal, before any of the matching could be evaluated.
+
 ## The interesting part: naming comes last
 
 Most re-identification systems assume every animal is already enrolled. That's backwards for the
