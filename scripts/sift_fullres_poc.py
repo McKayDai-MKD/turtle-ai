@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import cv2
 import numpy as np
 
-DEFAULT_PHOTOS = "/home/mckay/turtle-service/docs/photos"
+DEFAULT_PHOTOS = "samples"
 CLIP_FEATS = "data/reid/real_clip.npy"
 CLIP_LABELS = "data/reid/real_labels.npy"
 CROP_FRAC = 0.85

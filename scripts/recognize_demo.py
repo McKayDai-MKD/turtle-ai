@@ -22,7 +22,7 @@ from turtle_ai.matcher import match
 from turtle_ai.pool import Pool
 from turtle_ai.registry import Registry
 
-PHOTOS = Path("/home/mckay/turtle-service/docs/photos")
+PHOTOS = Path("samples")
 DB = "data/reid/demo.sqlite"
 OUT = Path("data/recognize_demo")
 

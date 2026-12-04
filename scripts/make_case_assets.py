@@ -17,7 +17,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-ROOT = Path("/home/mckay/turtle-service")
+ROOT = Path(os.environ.get("TURTLE_ROOT", Path(__file__).resolve().parent.parent))
 PHOTOS = ROOT / "docs/photos"
 DEMO_DB = ROOT / "codes/turtle-ai/data/reid/sift_demo.sqlite"
 OUT = ROOT / "docs/case-study/turtle-ai"

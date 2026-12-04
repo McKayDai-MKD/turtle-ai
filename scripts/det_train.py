@@ -13,7 +13,7 @@ from pathlib import Path
 
 os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
 
-PHOTOS = Path("/home/mckay/turtle-service/docs/photos")
+PHOTOS = Path("samples")
 DET = Path("data/det")
 WT = "models/yolov8n.pt"
 WT_URL = "https://hf-mirror.com/Ultralytics/YOLOv8/resolve/main/yolov8n.pt"

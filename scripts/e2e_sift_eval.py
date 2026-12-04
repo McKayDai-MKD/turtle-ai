@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
 
-PHOTOS = Path("/home/mckay/turtle-service/docs/photos")
+PHOTOS = Path("samples")
 DB = "data/reid/sift_eval.sqlite"
 
 

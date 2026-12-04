@@ -23,7 +23,7 @@ from turtle_ai.head import train_head, project
 from turtle_ai.pool import Pool
 from turtle_ai.registry import Registry
 
-PHOTOS = Path("/home/mckay/turtle-service/docs/photos")
+PHOTOS = Path("samples")
 DB = "data/reid/cascade_spike.sqlite"
 
 

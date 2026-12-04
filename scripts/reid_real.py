@@ -21,7 +21,7 @@ import torch.nn.functional as F
 from PIL import Image
 import open_clip
 
-DEFAULT_PHOTOS = "/home/mckay/turtle-service/docs/photos"
+DEFAULT_PHOTOS = "samples"
 FEATS = "data/reid/real_clip.npy"
 LABELS = "data/reid/real_labels.npy"
 

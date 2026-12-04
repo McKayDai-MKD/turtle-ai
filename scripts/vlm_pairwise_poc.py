@@ -19,7 +19,7 @@ import httpx
 
 from turtle_ai.config import KIMI_BASE_URL
 
-PHOTOS = Path("/home/mckay/turtle-service/docs/photos")
+PHOTOS = Path("samples")
 MODEL = "kimi-k2.5"
 MAXPX, Q = 768, 80
 CONCURRENCY = 6

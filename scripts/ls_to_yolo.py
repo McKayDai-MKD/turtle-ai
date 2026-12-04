@@ -89,7 +89,7 @@ def main():
     train_lbl = out_dir / "labels/train"; train_lbl.mkdir(parents=True, exist_ok=True)
     val_lbl = out_dir / "labels/val"; val_lbl.mkdir(parents=True, exist_ok=True)
 
-    frames_dir = Path("/home/mckay/turtle-service/docs/photos/labels/frames")
+    frames_dir = Path("samples/labels/frames")
     random.seed(0)
     total_boxes = 0
     n_train = n_val = 0

@@ -33,16 +33,16 @@ from PIL import Image
 
 # --- 数据源：10 只龟的注册图（身份确定） ---
 REG_SOURCES = {
-    "大壮": "/home/mckay/turtle-service/docs/photos/龟A/*.jpg",
-    "小青": "/home/mckay/turtle-service/docs/photos/龟B/*.jpg",
-    "龟C":  "/home/mckay/turtle-service/docs/photos/龟C/*.jpg",
-    "龟D":  "/home/mckay/turtle-service/docs/photos/龟D/*.jpg",
-    "龟10": "/home/mckay/turtle-service/docs/photos/2026-06-28/frames/reg_龟10_*.jpg",
-    "龟11": "/home/mckay/turtle-service/docs/photos/2026-06-28/frames/reg_龟11_*.jpg",
-    "龟12": "/home/mckay/turtle-service/docs/photos/2026-06-28/frames/reg_龟12_*.jpg",
-    "龟13": "/home/mckay/turtle-service/docs/photos/2026-06-28/frames/reg_龟13_*.jpg",
-    "龟15": "/home/mckay/turtle-service/docs/photos/2026-06-28/frames/reg_龟15_*.jpg",
-    "龟16": "/home/mckay/turtle-service/docs/photos/2026-06-28/frames/reg_龟16_*.jpg",
+    "大壮": "samples/龟A/*.jpg",
+    "小青": "samples/龟B/*.jpg",
+    "龟C":  "samples/龟C/*.jpg",
+    "龟D":  "samples/龟D/*.jpg",
+    "龟10": "samples/2026-06-28/frames/reg_龟10_*.jpg",
+    "龟11": "samples/2026-06-28/frames/reg_龟11_*.jpg",
+    "龟12": "samples/2026-06-28/frames/reg_龟12_*.jpg",
+    "龟13": "samples/2026-06-28/frames/reg_龟13_*.jpg",
+    "龟15": "samples/2026-06-28/frames/reg_龟15_*.jpg",
+    "龟16": "samples/2026-06-28/frames/reg_龟16_*.jpg",
 }
 
 # --- 非库龟负样本（other 类）：samples/real 8 物种，含黄缘盒龟。
@@ -182,7 +182,7 @@ def collect_pseudo_labels(detector, crops, max_per_turtle=15):
         return {}
 
     frames = sorted(glob.glob(
-        "/home/mckay/turtle-service/docs/photos/2026-06-28/frames/multi_*.jpg"))[::5]
+        "samples/2026-06-28/frames/multi_*.jpg"))[::5]
     pseudo = {}
     for fp in frames:
         img = _cv2.imread(fp)
